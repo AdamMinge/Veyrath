@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Vendored code stays byte-identical to upstream (see tools/vendor-addons.sh).
+game/addons/** -text linguist-vendored

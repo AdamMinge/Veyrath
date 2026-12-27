@@ -1,0 +1,34 @@
+# Private design documents (ADR 0010). They must never be committed here.
+/specs/
+/plan/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# Project-local tools and caches (created by make)
+.tools/
+.cache/
+
+# Godot
+game/.godot/
+game/android/
+game/export_credentials.cfg
+*.translation
+
+# Go
+backend/bin/
+*.test
+*.out
+
+# Logs, editors and operating systems
+*.log
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

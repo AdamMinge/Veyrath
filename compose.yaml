@@ -1,0 +1,88 @@
+# Local development environment. Not suitable for production: the game server
+# accepts unauthenticated clients. All ports are bound to localhost.
+name: veyrath
+
+services:
+  postgres:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-veyrath}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?is not set, run "make setup" first}
+      POSTGRES_DB: ${POSTGRES_DB:-veyrath}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks: [database]
+    healthcheck:
+      # TCP on purpose: during initialization only the Unix socket is available.
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username $$POSTGRES_USER --dbname $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+      start_interval: 500ms
+    stop_grace_period: 30s
+
+  backend:
+    image: veyrath/backend:dev
+    build:
+      context: backend
+      dockerfile: ../infrastructure/docker/backend.Dockerfile
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-veyrath}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?is not set, run "make setup" first}
+      POSTGRES_DB: ${POSTGRES_DB:-veyrath}
+      VEYRATH_BACKEND_LISTEN_ADDRESS: ":8080"
+      VEYRATH_BACKEND_LOG_LEVEL: ${VEYRATH_BACKEND_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${VEYRATH_BACKEND_HOST_PORT:-8080}:8080"
+    networks: [database, services]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document=-", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 30s
+      start_interval: 500ms
+    stop_grace_period: 15s
+
+  game-server:
+    image: veyrath/game-server:dev
+    build:
+      context: .
+      dockerfile: infrastructure/docker/game-server.Dockerfile
+    environment:
+      VEYRATH_SERVER_BIND_ADDRESS: "*"
+      VEYRATH_SERVER_PORT: "7777"
+      VEYRATH_SERVER_TICK_RATE: ${VEYRATH_SERVER_TICK_RATE:-30}
+      VEYRATH_SERVER_BACKEND_URL: http://backend:8080
+      VEYRATH_SERVER_BACKEND_CHECK_INTERVAL_SECONDS: ${VEYRATH_SERVER_BACKEND_CHECK_INTERVAL_SECONDS:-10}
+      VEYRATH_SERVER_LOG_LEVEL: ${VEYRATH_SERVER_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${VEYRATH_SERVER_HOST_PORT:-7777}:7777/udp"
+    # Not attached to the database network: the game server may only reach
+    # persistent data through the backend.
+    networks: [services]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "game-server-healthcheck.sh"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+      start_interval: 500ms
+    stop_grace_period: 15s
+
+networks:
+  database:
+  services:
+
+volumes:
+  postgres-data:

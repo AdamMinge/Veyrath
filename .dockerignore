@@ -1,0 +1,13 @@
+# Allow-list: only what the game-server image needs reaches the build context.
+*
+!game
+!infrastructure/docker/game-server-healthcheck.sh
+!tools/graceful-godot.sh
+!tools/install-godot.sh
+!tools/versions.env
+
+# The server image must run without client, test or editor-local files.
+game/.godot
+game/client
+game/tests
+game/addons/gut
